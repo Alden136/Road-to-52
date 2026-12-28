@@ -339,9 +339,8 @@ function renderAwards(){
 trophy.onclick=()=>{
  suitTab=s.unseenSuit??suitTab
  banner.replaceChildren()
- show('Achievements','<div id="awardSummary"></div><div id="suits">'+suits.map((_,i)=>'<button id="suit'+i+'"></button>').join('')+'</div><div id="awardList"></div><p class="hint">Each goal uses your best result in a single run. Prestige keeps your records.</p>')
+ show('Achievements','<div id="awardSummary"></div><div id="suits">'+suits.map((_,i)=>'<button id="suit'+i+'"></button>').join('')+'</div><div id="awardList"></div><p class="hint">Each goal uses your best result in a single run. Prestige keeps your records.</p>',renderAwards)
  suits.forEach((_,i)=>$('suit'+i).onclick=()=>{suitTab=i;renderAwards()})
- renderAwards()
  save()
 }
 
@@ -419,8 +418,12 @@ function shuffle(){
  pop.animate([{opacity:1,translate:'0 0'},{opacity:0,translate:'0 -110px'}],650).onfinish=()=>pop.remove()
 }
 $('art').onclick=$('shuffle').onclick=shuffle
-function show(title,body){
- $('title').textContent=title;$('content').innerHTML=body;dialog.showModal();dialog.scrollTop=0
+function show(title,body,prepare){
+ $('title').textContent=title
+ $('content').innerHTML=body
+ prepare?.()
+ dialog.showModal()
+ dialog.scrollTop=0
 }
 $('closeDialog').onclick=()=>dialog.close()
 dialog.onclick=e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}}
