@@ -130,7 +130,7 @@ $('settings').onclick=()=>{
 }
 function win(){
  paint();save()
- show('Déjà Deck!','<p>One of your decks matched all 52 positions! You did it!</p>'+stats()+'<button class="action" id="see">See the match</button><button class="action" id="again">New deck</button>')
+ show('Road to 52!','<p>One of your decks matched all 52 positions! You did it!</p>'+stats()+'<button class="action" id="see">See the match</button><button class="action" id="again">New deck</button>')
  $('see').onclick=compare;$('again').onclick=reset
 }
 tick();paint();save()
