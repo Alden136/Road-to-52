@@ -509,7 +509,25 @@ function shuffle(){
  document.body.append(pop)
  pop.animate([{opacity:1,translate:'0 0'},{opacity:0,translate:'0 -110px'}],650).onfinish=()=>pop.remove()
 }
-$('art').onclick=$('shuffle').onclick=shuffle
+for(const control of [$('art'),$('shuffle')]){
+ // Only new contacts count. Cancel the compatibility click on touchscreens.
+ control.addEventListener('touchstart',event=>{
+  event.preventDefault()
+  if(!active||document.hidden||dialog.open)return
+  for(const touch of event.changedTouches){
+   if(!control.contains(touch.target))continue
+   shuffle()
+   if(s.won)break
+  }
+ },{passive:false})
+ // Some mobile browsers only unlock Web Audio on release.
+ control.addEventListener('touchend',()=>{
+  if(audio?.state==='suspended'&&!s.muted)audio.resume()
+ },{passive:true})
+ control.onclick=event=>{
+  if(event.pointerType!=='touch'||event.detail===0)shuffle()
+ }
+}
 function show(title,body,prepare){
  $('title').textContent=title
  $('content').innerHTML=body
@@ -519,7 +537,7 @@ function show(title,body,prepare){
 }
 $('closeDialog').onclick=()=>dialog.close()
 dialog.onclick=e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}}
-$('help').onclick=()=>show('How to play','<p>Find a deck that matches the first random shuffle in all 52 positions. Each deck has a 1 in 52! chance, about 1 in 8.07 × 10⁶⁷.</p><p>Tap Shuffle to earn one shuffle per deck. Buy a Deck Rack to shuffle multiple decks per tap. Auto Dealers, Shuffle Bots and Deck Factories each shuffle independent batches every second, even while away.</p><p>Max a machine to add the next one to the bottom of the shop. Maxed machines keep producing. Gold prices are affordable. Buy max stops at the end of the current model. Open Machines to browse all 22 purchases.</p><p>Visit Boosts for eight upgrades unlocked by Best Match milestones. After a perfect match, optional Prestige starts a new deck with a permanent +25% bonus per win.</p><p>Best Match remembers the closest deck. Green marks matching positions. Every new deck starts fresh.</p><p>Large numbers use scientific notation. For example, 2.00e15 means 2 × 10¹⁵. Fractional bonuses carry over until you earn a full deck. Progress saves in this browser.</p>')
+$('help').onclick=()=>show('How to play','<p>Find a deck that matches the first random shuffle in all 52 positions. Each deck has a 1 in 52! chance, about 1 in 8.07 × 10⁶⁷.</p><p>Tap Shuffle or the deck with one or more fingers. Each finger counts as a separate tap. Earn one shuffle per deck. Buy a Deck Rack to shuffle multiple decks per tap. Auto Dealers, Shuffle Bots and Deck Factories each shuffle independent batches every second, even while away.</p><p>Max a machine to add the next one to the bottom of the shop. Maxed machines keep producing. Gold prices are affordable. Buy max stops at the end of the current model. Open Machines to browse all 22 purchases.</p><p>Visit Boosts for eight upgrades unlocked by Best Match milestones. After a perfect match, optional Prestige starts a new deck with a permanent +25% bonus per win.</p><p>Best Match remembers the closest deck. Green marks matching positions. Every new deck starts fresh.</p><p>Large numbers use scientific notation. For example, 2.00e15 means 2 × 10¹⁵. Fractional bonuses carry over until you earn a full deck. Progress saves in this browser.</p>')
 function compare(){
  function grid(deck){return '<div class="grid">'+deck.map((c,i)=>`<b class="${c===s.target[i]?'match':''}" style="color:${c<26?'#cc322c':'#201e1b'}">${'A23456789TJQK'[c%13].replace('T','10')}<br>${'♥♦♠♣'[Math.floor(c/13)]}</b>`).join('')+'</div>'}
  show('Best Match','<p>Original shuffle</p>'+grid(s.target)+(s.deck.length?'<p>Closest deck · '+s.best+' / 52</p>'+grid(s.deck)+'<p>Green cards match the original order. Each new deck gets a fresh attempt.</p>':'<p>Shuffle your first deck to compare.</p>'))
