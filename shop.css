@@ -36,3 +36,29 @@ dialog:has(.entry)>.line{position:sticky;top:-20px;padding:10px 0;background:var
 #catalog [data-family="3"]{background:#55bc92}
 #catalog .entry>div{flex:1;min-width:0;overflow-wrap:anywhere}
 @media(max-width:380px){#catalog .entry{gap:6px;padding:7px}#catalog .tile{width:30px;height:32px;font-size:23px}#catalog button{min-width:60px;font-size:17px;padding:5px}}
+#trophy{margin-top:10px;padding:6px 10px;width:100%;background:#1c303a;font-size:22px;border-radius:6px;box-shadow:0 3px #15232a}
+#trophy span{color:var(--gold);margin-left:auto}
+#trophy.unread:after{content:'';background:#65efad;width:9px;height:9px;border-radius:50%}
+#awardBanner{pointer-events:none;position:fixed;z-index:4;bottom:5%;left:50%;transform:translateX(-50%);background:#162832;color:var(--gold);border:2px solid;padding:9px 15px;box-shadow:0 5px #121c26;border-radius:8px;display:flex;align-items:center;gap:8px;width:max-content;max-width:95vw;font-size:22px}
+#awardBanner:empty{display:none}
+#awardSummary{margin:9px 0;color:var(--gold)}
+#suits{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:16px}
+#suits button{flex-direction:column;gap:0;background:#22333c;padding:5px 0;font-size:20px}
+#suits button[aria-pressed=true]{background:#126aa3;box-shadow:0 4px #49caff}
+#suits span,.badgeCard span{font:24px/1 serif}
+#suits button:nth-child(-n+2) span{color:#ff787a}
+#suits small{font-size:16px;color:#c9e0eb}
+.medal{display:flex;align-items:center;gap:12px;padding:10px;background:#1f313b;border-radius:6px;margin:7px 0}
+.badgeCard{font-size:21px;line-height:.9;padding:3px 5px;width:37px;background:#516670;color:#c8d9e2;box-shadow:0 3px #13222a;border-radius:4px}
+.badgeCard span{display:block;text-align:center}
+.earned .badgeCard{background:#fff4d6;color:#192a32;box-shadow:0 3px #daa241}
+#suits:has(button:nth-child(-n+2)[aria-pressed=true])+#awardList .earned .badgeCard{color:#d13247}
+.medal>div+div{flex:1}
+.medalTitle{display:flex;align-items:center;justify-content:space-between;font-size:24px}
+.earned .medalTitle{color:var(--gold)}
+.medalTitle svg{color:#73ecb6}
+.medal small{display:block;font-size:18px;color:#bed4dc}
+.meter{background:#42535f;border-radius:4px;overflow:hidden;margin-top:6px}
+.meter div{background:#42bcff;height:5px}
+.earned .meter div{background:#69d4ab}
+@media(max-width:400px){#suits button{font-size:17px}.medal{gap:8px;padding:8px}.medalTitle{font-size:21px}.medal small{font-size:16px}#trophy{font-size:20px}}
