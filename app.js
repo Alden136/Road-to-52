@@ -7,33 +7,35 @@ function save(){
 }
 const fmt=n=>n>=1e12?n.toExponential(2).replace('e+','e'):n<10000?n.toLocaleString('en-US'):new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:2}).format(n)
 function toast(msg){$('toast').textContent=msg;clearTimeout(notice);notice=setTimeout(()=>$('toast').textContent='',2400)}
-// A short paper slide, a cascade of card edges, then the stacks landing.
+// Different card groupings give successive taps distinct rhythms.
+const riffles=[
+ [0,12,23,33,41,49],
+ [0,9,18,51,64,78],
+ [0,21,39,54,66,76,84,91],
+ [0,7,15,24,35,49,68]
+]
+let lastPattern=-1,activeRiffle
 function makeRiffle(){
- const rate=audio.sampleRate
- const buffer=audio.createBuffer(1,Math.ceil(rate*.32),rate)
+ const pattern=Math.floor(Math.random()*(riffles.length-(lastPattern<0?0:1)))
+ lastPattern=lastPattern>=0&&pattern>=lastPattern?pattern+1:pattern
+ const times=riffles[lastPattern],rate=audio.sampleRate
+ const buffer=audio.createBuffer(1,Math.ceil(rate*(times.at(-1)+70)/1000),rate)
  const samples=buffer.getChannelData(0)
- function flick(start,volume,hz,decay){
-  const offset=Math.floor(start*rate)
+ const softness=.22+Math.random()*.15
+ function brush(ms,level,decay){
+  const offset=Math.floor(ms*rate/1000)
   let soft=0
   for(let i=0;i<decay*5*rate&&offset+i<samples.length;i++){
-   const t=i/rate,noise=Math.random()*2-1
-   soft+=.38*(noise-soft)
-   const snap=Math.sin(2*Math.PI*hz*t)*Math.exp(-2*t/decay)
-   const envelope=Math.min(1,t*1800)*Math.exp(-t/decay)
-   samples[offset+i]+=volume*envelope*(soft+.14*noise+.32*snap)
+   const t=i/rate
+   soft+=softness*(Math.random()*2-1-soft)
+   samples[offset+i]+=level*soft*Math.min(1,t*900)*Math.exp(-t/decay)
   }
  }
- flick(0,.16,310,.035)
- for(let i=0;i<20;i++){
-  const p=i/20
-  flick(.018+.21*p+.006*Math.random(),.24+.14*Math.random(),
-        530+650*p+230*Math.random(),.006+.006*Math.random())
- }
- flick(.239,.33,240,.015)
- flick(.252,.21,165,.012)
+ brush(0,.085,.022)
+ for(const ms of times)brush(ms+Math.random()*3,.105+.06*Math.random(),.005+.005*Math.random())
+ brush(times.at(-1)+10,.09,.012)
  return buffer
 }
-let riffleBuffer,activeRiffle
 function stopRiffle(){
  if(!activeRiffle)return
  const {source,gain}=activeRiffle
@@ -45,11 +47,11 @@ function shuffleSound(){
  if(s.muted||!window.AudioContext)return
  audio??=new AudioContext()
  if(audio.state==='suspended')audio.resume()
- riffleBuffer??=makeRiffle()
+ const riffleBuffer=makeRiffle()
  stopRiffle()
  const source=audio.createBufferSource(),gain=audio.createGain()
  source.buffer=riffleBuffer
- source.playbackRate.value=.94+.12*Math.random()
+ source.playbackRate.value=.91+.18*Math.random()
  source.connect(gain).connect(audio.destination)
  activeRiffle={source,gain}
  source.onended=()=>{if(activeRiffle?.source===source)activeRiffle=null}
