@@ -67,3 +67,4 @@ dialog:has(.entry)>.line{position:sticky;top:-20px;padding:10px 0;background:var
 #trophy:active{translate:none;box-shadow:inset 0 2px #101e27}
 #boostList .shortfall[hidden]{display:none}
 #boostList .shortfall{color:#ffcd76}
+#shuffle,#art{touch-action:none;-webkit-touch-callout:none}
