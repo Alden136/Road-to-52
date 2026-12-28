@@ -62,3 +62,6 @@ dialog:has(.entry)>.line{position:sticky;top:-20px;padding:10px 0;background:var
 .meter div{background:#42bcff;height:5px}
 .earned .meter div{background:#69d4ab}
 @media(max-width:400px){#suits button{font-size:17px}.medal{gap:8px;padding:8px}.medalTitle{font-size:21px}.medal small{font-size:16px}#trophy{font-size:20px}}
+/* The whole Best Match panel is tappable, including the area around the trophy. */
+.progress,.progress *,dialog,dialog *{-webkit-tap-highlight-color:transparent}
+#trophy:active{translate:none;box-shadow:inset 0 2px #101e27}
