@@ -1,4 +1,4 @@
-# Déjà Deck
+# Road to 52
 
 Shuffle decks in parallel until one exactly matches the original 52-card order. Tap Shuffle, then spend shuffles on Deck Racks, Auto Dealers, Shuffle Bots and Deck Factories.
 
