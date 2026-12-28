@@ -14,28 +14,66 @@ save:'<path d="m4 12 5 5L20 6"/>'
 }
 function icon(id){return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">'+icons[id]+'</svg>'}
 
-// Draw the marbling once at pixel-art resolution.
+// Cache the flow field so animation only needs palette lookups per pixel.
 function marble(){
  const canvas=document.querySelector('#marble')
- const w=canvas.width=660,h=canvas.height=510
- const ctx=canvas.getContext('2d'),img=ctx.createImageData(w,h)
- const palette=['121f25','162c37','174c74','097aca','52b4f4','086ab7','183448','15232a','352630','aa3538','f45147','ff9d88','ed5049','6c3033','18262c'].map(c=>c.match(/../g).map(x=>parseInt(x,16)))
- for(let j=0;j<h;j++)for(let i=0;i<w;i++){
-  let x=(i/w-.44)*3.6,y=(j/h-.47)*2.65
-  const r=Math.hypot(x,y),a=2.9*Math.exp(-r*r*.85)
-  let u=x*Math.cos(a)-y*Math.sin(a),v=x*Math.sin(a)+y*Math.cos(a)
-  for(let k=1;k<=5;k++){
-   u+=.33/k*Math.sin(k*3*v+1.4*k)
-   v+=.26/k*Math.cos(k*3*u+k*.72)
+ const ctx=canvas.getContext('2d',{alpha:false})
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+ const w=canvas.width=innerWidth<780?380:620,h=canvas.height=420
+ const frame=ctx.createImageData(w,h),pixels=new Uint32Array(frame.data.buffer)
+ const phase=new Int32Array(w*h),ring=new Uint16Array(w*h)
+ const shifts=new Int32Array(1024)
+ const colors=['171845','4933b6','1765ff','12cef9','8cfbf4','0aaecf','1042ac','21134f',
+  '7b1bb5','fc318d','fa3344','ff853d','ffd579','ff513e','ce165c','431775']
+ const palette=new Uint32Array(4096),bytes=new Uint8ClampedArray(palette.buffer)
+ for(let i=0;i<4096;i++){
+  const n=i>>8,t=(i%256)/256
+  for(let c=0;c<3;c++){
+   const channel=k=>parseInt(colors[k%16].slice(c*2,c*2+2),16)
+   bytes[4*i+c]=(channel(n)*(1-t)+channel(n+1)*t)*.89
   }
-  const wave=2.1*u+1.2*v+1.7*Math.sin(2*v+u)+.42*Math.cos(5*u-3*v)
-  const t=(7+4.3*Math.sin(wave)+1.5*Math.sin(2.5*wave)+1.1*Math.sin(5*wave))
-  const n=Math.floor(t),f=t-n
-  const light=.76+.1*Math.cos(13*wave)-.12*r+.04*Math.random()
-  for(let c=0;c<3;c++)img.data[4*(j*w+i)+c]=light*((1-f)*palette[n][c]+f*palette[n+1][c])
-  img.data[4*(j*w+i)+3]=255
+  bytes[4*i+3]=255
  }
- ctx.putImageData(img,0,0)
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+  const p=j*w+i
+  let x=(i/w-.46)*3.4,y=(j/h-.48)*2.6
+  const radius=Math.hypot(x,y)
+  for(let k=1;k<=4;k++){
+   x+=.14/k*Math.sin(k*3*y+1.4*k)
+   y+=.13/k*Math.cos(k*3*x+k*.72)
+  }
+  const r=Math.hypot(x,y),a=Math.atan2(y,x)+3.8*Math.exp(-r*r*.9)
+  const ripple=.37*Math.sin(4*a+6*r)+.19*Math.sin(7*a-3*r)+.1*Math.cos(10*a+8*r)
+  phase[p]=(2*a-1.8*r+ripple)*4096/(2*Math.PI)
+  ring[p]=Math.min(1023,Math.floor((r+radius)*195))
+ }
+ function draw(t){
+  for(let i=0;i<shifts.length;i++){
+   const r=i/390
+   shifts[i]=t*285+280*Math.sin(t*.42+r*3)+100*Math.sin(t*.65-r*5)
+  }
+  for(let i=0;i<pixels.length;i++)pixels[i]=palette[(phase[i]+shifts[ring[i]])&4095]
+  ctx.putImageData(frame,0,0)
+ }
+ let ticket,last=0,time=0
+ function animate(now){
+  if(now-last>=32){
+   time+=Math.min(80,now-last)/1000
+   last=now
+   draw(time)
+  }
+  ticket=requestAnimationFrame(animate)
+ }
+ function sync(){
+  cancelAnimationFrame(ticket)
+  if(document.hidden||reduced.matches)return
+  last=performance.now()
+  ticket=requestAnimationFrame(animate)
+ }
+ draw(0)
+ reduced.addEventListener('change',sync)
+ document.addEventListener('visibilitychange',sync)
+ sync()
 }
 marble()
 const spade='M-2-18h4v3h3v3h3v3h3v3h3v3h3v4h2v8h-2v3h-3v2H6v-2H3v4h2v3h3v2H-8v-2h3v-3h2v-4h-3v2h-8v-2h-3V9h-2V1h2v-4h3v-3h3v-3h3v-3h3v-3h3Z'
