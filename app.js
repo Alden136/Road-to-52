@@ -271,6 +271,80 @@ function quote(i){
  return [price,n]
 }
 function put(el,html){if(el.lastHTML!==html){el.innerHTML=html;el.lastHTML=html}}
+// Track personal bests, so prestige preserves both badges and partial progress.
+const suits=[
+ ['♥','Taps','taps','manual taps',[
+  [1,'First Shuffle','taps','manual tap'],[52,'Full Deck'],[250,'Quick Draw'],[1000,'Fast Fingers'],[5000,'Sleight of Hand'],[10000,'Card Mechanic']]],
+ ['♦','Output','rate','decks per second',[
+  [1,'Hands Free','rate','deck per second'],[1000,'In High Gear'],[1e6,'Millionaire'],[1e12,'Hyperdrive'],[1e30,'Beyond Orbit'],[1e60,'Infinite Motion']]],
+ ['♣','Shop',null,null,[
+  [1,'Open for Business','machines','machine owned'],[1,'Ace Up Your Sleeve','boosts','boost owned'],
+  [7,'Lucky Seven','machines','machines owned'],[4,'Four of a Kind','boosts','boosts owned'],
+  [22,'Full Workshop','machines','machines owned'],[8,'All In','boosts','boosts owned']]],
+ ['♠','Matches','match','matching positions',[
+  [5,'High Five'],[13,'One Suit'],[26,'Halfway Home'],[39,'Three Quarters'],[50,'Two to Go'],[52,'Perfect Order']]]
+]
+const badges=suits.flatMap(([suit,group,key,unit,goals],tab)=>
+ goals.map(([goal,name,metric=key,label=unit],i)=>({suit,tab,goal,name,metric,label,rank:['A','2','3','J','Q','K'][i]})))
+const cup='<svg aria-hidden="true" viewBox="0 0 24 24" fill="#ffcc55" shape-rendering="crispEdges"><path fill-rule="evenodd" d="M5 2h14v2h4v6h-2v2h-4v2h-3v4h4v3H6v-3h4v-4H7v-2H3v-2H1V4h4zm0 4H3v3h2zm14 0v3h2V6z"/><path fill="#fff5d0" d="M8 4h2v6H8z"/></svg>'
+const trophy=document.createElement('button')
+trophy.id='trophy'
+document.querySelector('.progress').append(trophy)
+const banner=document.createElement('div')
+banner.id='awardBanner'
+banner.setAttribute('role','status')
+document.body.append(banner)
+let suitTab=0,awardTimer
+const earned=b=>(s.records?.[b.metric]||0)>=b.goal
+function updateAwards(rate){
+ const current={taps:s.taps,rate,machines:owned(s),boosts:s.boosts.filter(Boolean).length,match:(s.stars||s.won)?52:s.best}
+ const before=badges.filter(earned).length
+ s.records??={}
+ for(const [key,value] of Object.entries(current))s.records[key]=Math.max(s.records[key]||0,value)
+ const unlocked=badges.filter(earned)
+ if(unlocked.length>before){
+  const latest=unlocked.at(-1)
+  suitTab=latest.tab
+  s.unseenSuit=suitTab
+  banner.innerHTML=cup+(unlocked.length-before>1?(unlocked.length-before)+' achievements unlocked':'Unlocked · '+latest.name)
+  clearTimeout(awardTimer)
+  awardTimer=setTimeout(()=>banner.replaceChildren(),2600)
+ }
+ if(dialog.open&&$('awardList'))renderAwards()
+ put(trophy,cup+'Achievements <span>'+unlocked.length+' / '+badges.length+'</span>')
+ trophy.classList.toggle('unread',s.unseenSuit!=null)
+}
+function renderAwards(){
+ s.unseenSuit=null
+ trophy.classList.remove('unread')
+ const total=badges.filter(earned).length
+ put($('awardSummary'),total+' of '+badges.length+' unlocked')
+ suits.forEach(([suit,name],i)=>{
+  const tab=$('suit'+i)
+  tab.setAttribute('aria-pressed',String(i===suitTab))
+  put(tab,'<span>'+suit+'</span>'+name+'<small>'+badges.filter(b=>b.tab===i&&earned(b)).length+'/6</small>')
+ })
+ const rows=badges.filter(b=>b.tab===suitTab).map(b=>{
+  const value=Math.min(s.records[b.metric],b.goal),done=earned(b)
+  const amount=fmt(value)+' / '+fmt(b.goal)
+  return `<div class="medal ${done?'earned':''}">
+   <div class="badgeCard" aria-hidden="true">${b.rank}<span>${b.suit}</span></div>
+   <div><div class="medalTitle">${b.name}${done?icon('save'):''}</div>
+   <small>${done?fmt(b.goal):amount} ${b.label}${done?' · Earned':''}</small>
+   <div class="meter"><div style="width:${100*value/b.goal}%"></div></div></div>
+  </div>`
+ }).join('')
+ put($('awardList'),rows)
+}
+trophy.onclick=()=>{
+ suitTab=s.unseenSuit??suitTab
+ banner.replaceChildren()
+ show('Achievements','<div id="awardSummary"></div><div id="suits">'+suits.map((_,i)=>'<button id="suit'+i+'"></button>').join('')+'</div><div id="awardList"></div><p class="hint">Each goal uses your best result in a single run. Prestige keeps your records.</p>')
+ suits.forEach((_,i)=>$('suit'+i).onclick=()=>{suitTab=i;renderAwards()})
+ renderAwards()
+ save()
+}
+
 function paint(){
  const [tap,auto]=production(s)
  put($('sound'),icon(s.muted?'mute':'sound'))
@@ -286,6 +360,7 @@ function paint(){
  put($('next'),icon('shuffle')+'Total decks shuffled')
  put($('remaining'),fmt(s.total))
  $('fill').style.width=100*best/52+'%'
+ updateAwards(auto)
  paintShop(tap,auto)
  refreshMenu()
 }
@@ -358,8 +433,8 @@ $('inspect').onclick=compare
 document.querySelector('.progress').onclick=e=>{if(!e.target.closest('button'))compare()}
 const stats=()=>'<p>Prestige stars · '+s.stars+' (+'+s.stars*25+'%)<br>Run shuffles · '+fmt(s.total)+'<br>Manual taps · '+s.taps.toLocaleString()+'<br>Elapsed · '+Math.floor(s.elapsed/3600)+'h '+Math.floor(s.elapsed/60%60)+'m</p>'
 function reset(){
- show('Start over?','<p>This erases your run, boosts and prestige stars and draws a new order.</p><button class="action" id="confirm">Erase progress and restart</button>')
- $('confirm').onclick=()=>{s=restore({...fresh(),muted:s.muted});carry=0;paint();save();dialog.close()}
+ show('Start over?','<p>This erases your run, achievements, boosts and prestige stars and draws a new order.</p><button class="action" id="confirm">Erase progress and restart</button>')
+ $('confirm').onclick=()=>{s=restore({...fresh(),muted:s.muted});banner.replaceChildren();suitTab=0;carry=0;paint();save();dialog.close()}
 }
 $('settings').onclick=()=>{
  show('Settings',stats()+'<button class="action" id="toggle">Sound '+(s.muted?'off':'on')+'</button><button class="action" id="restart">Start over</button>')
@@ -370,10 +445,10 @@ function win(){
  paint();save()
  show('Road to 52!','<p>One of your decks matched all 52 positions! You did it!</p>'+stats()+'<button class="action" id="see">See the match</button><button class="action" id="prestige">Prestige · +25% production</button><button class="action" id="again">Start over</button>')
  $('prestige').onclick=()=>{
-  show('Prestige?', '<p>Start a new deck with '+(s.stars+1)+' stars and +'+((s.stars+1)*25)+'% to taps and auto production. Your machines, boosts, balance and match record reset.</p><button id="accept" class="action">Prestige and restart</button>')
+  show('Prestige?', '<p>Start a new deck with '+(s.stars+1)+' stars and +'+((s.stars+1)*25)+'% to taps and auto production. Your machines, boosts, balance and match record reset. You keep all achievement progress.</p><button id="accept" class="action">Prestige and restart</button>')
   $('accept').onclick=()=>{
    if(!s.won)return
-   s=restore({...fresh(),stars:s.stars+1,muted:s.muted})
+   s=restore({...fresh(),stars:s.stars+1,muted:s.muted,records:s.records,unseenSuit:s.unseenSuit})
    carry=0;paint();save();dialog.close()
   }
  }
