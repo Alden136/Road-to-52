@@ -48,7 +48,6 @@ function marble(){
   ring[p]=Math.min(1023,Math.floor((r+radius)*195))
  }
  function draw(t){
-  if(t>=1)t=0
   for(let i=0;i<shifts.length;i++){
    const r=i/390
    shifts[i]=t*285+280*Math.sin(t*.42+r*3)+100*Math.sin(t*.65-r*5)
@@ -170,20 +169,16 @@ function createDeck(){
    }
   }
  }
- let active=false,queued=false
+ let active=false
  function shuffleDeck(manual=true){
-  if(motion.matches||document.hidden)return
-  if(active){if(manual)queued=true;return}
+  if(!manual||active||motion.matches||document.hidden)return
   active=true
   const start=performance.now()
   function frame(now){
-   const t=motion.matches?1:Math.min(1,(now-start)/(manual?580:720))
+   const t=motion.matches?1:Math.min(1,(now-start)/580)
    draw(t)
    if(t<1)requestAnimationFrame(frame)
-   else{
-    active=false
-    if(queued){queued=false;shuffleDeck()}
-   }
+   else active=false
   }
   requestAnimationFrame(frame)
  }
