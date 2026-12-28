@@ -40,6 +40,14 @@ function upgradeCost(i,n){
 function restore(state){
  state.boosts??=Array(boosts.length).fill(false)
  state.stars??=0
+ // Old saves record cumulative levels but no unlock order.
+ state.shopOrder??=[]
+ for(let j=0;j<stages.length-1;j++){
+  for(let line=1;line<=lines.length;line++){
+   const name=lines[line-1][j]
+   if(state.lv[line]>=stages[j]&&!state.shopOrder.includes(name))state.shopOrder.push(name)
+  }
+ }
  return state
 }
 const $=id=>document.getElementById(id)
@@ -110,15 +118,63 @@ function fx(freq){
  g.gain.value=.08;g.gain.exponentialRampToValueAtTime(.001,t+.12)
  o.connect(g).connect(audio.destination);o.start();o.stop(t+.13)
 }
-const names=['Deck Rack','Auto Dealer','Shuffle Bot','Deck Factory']
-$('shop').innerHTML=names.map((name,i)=>`<button class="buy"><span class="tile">${icon(['tap','auto','power','factory'][i])}</span><span><span class="meta"><span class="name">${name}</span><span class="level"></span></span><span class="desc"></span></span><span class="price"></span></button>`).join('')
+const models=new Map([['Deck Rack',{line:0,j:0,start:0,end:70}]])
+lines.forEach((list,i)=>list.forEach((name,j)=>{
+ models.set(name,{line:i+1,j,start:stages[j],end:stages[j+1]})
+}))
+function addRow(name){
+ const {line,j}=models.get(name)
+ const button=document.createElement('button')
+ button.className='buy'
+ button.dataset.line=line
+ button.dataset.model=name
+ button.innerHTML=`<span class="tile">${icon(['tap','auto','power','factory'][line])}</span><span><span class="meta"><span class="name">${name}</span><span class="level"></span></span><span class="desc"></span></span><span class="price"></span>`
+ if(j)button.querySelector('.tile').insertAdjacentHTML('beforeend','<small>'+(j+1)+'</small>')
+ button.onclick=()=>{if(machine(line,s.lv[line])===name)buyMachine(line)}
+ $('shop').append(button)
+}
+let displayedOrder
+function paintShop(tap,auto){
+ // Preserve button identity during purchases, including the row just maxed.
+ if(displayedOrder!==s.shopOrder){
+  $('shop').replaceChildren()
+  addRow('Deck Rack')
+  displayedOrder=s.shopOrder
+ }
+ while($('shop').childElementCount<=s.shopOrder.length){
+  addRow(s.shopOrder[$('shop').childElementCount-1])
+ }
+ for(const b of $('shop').children){
+  const {line,j,start,end}=models.get(b.dataset.model)
+  const level=Math.min(end,s.lv[line])
+  const done=level===end,isNew=start>0&&level===start
+  const label=b.querySelector('.level')
+  put(label,isNew?'NEW':'Lv. '+(level-start)+'/'+(end-start))
+  label.classList.toggle('new',isNew)
+  b.disabled=done
+  const unit=line?' / sec':' / tap'
+  if(done){
+   const base=line?modelOutput(line,j,end):output(0,end)
+   put(b.querySelector('.desc'),'Base '+fmt(base)+unit)
+   put(b.lastElementChild,'MAX')
+   b.classList.remove('ready')
+   continue
+  }
+  const [price,n]=quote(line)
+  const lv=s.lv.slice()
+  lv[line]=n
+  const gain=production(s,lv)[line?1:0]-(line?auto:tap)
+  put(b.querySelector('.desc'),'+'+fmt(gain)+' decks'+unit)
+  put(b.lastElementChild,icon('shuffle')+fmt(price))
+  b.classList.toggle('ready',price<=s.balance&&!s.won)
+ }
+}
 $('slots').innerHTML='<b></b>'.repeat(52)
 $('inspect').innerHTML=icon('arrow')
 $('settings').innerHTML=icon('settings')
 $('shuffle').insertAdjacentHTML('afterbegin',icon('shuffle'))
 $('help').insertAdjacentHTML('afterbegin',icon('help'))
 $('save').insertAdjacentHTML('afterbegin',icon('save'))
-const buttons=[...$('shop').children]
 $('shop').insertAdjacentHTML('beforebegin','<nav id="shopNav"><button id="machines"></button><button id="perks"></button></nav>')
 function refreshMenu(){
  const count=owned(s),bought=s.boosts.filter(Boolean).length
@@ -200,19 +256,7 @@ function paint(){
  put($('next'),icon('shuffle')+'Total decks shuffled')
  put($('remaining'),fmt(s.total))
  $('fill').style.width=100*best/52+'%'
- buttons.forEach((b,i)=>{
- let [price,n]=quote(i)
- const level=s.lv[i],start=i?stages[stage(level)]:0
- const lv=s.lv.slice()
- lv[i]=n
- const gain=production(s,lv)[i?1:0]-(i?auto:tap)
- put(b.querySelector('.name'),machine(i,level))
- put(b.querySelector('.level'),level===start&&start?'NEW':'Lv. '+(level-start)+'/'+(cap(i,level)-start))
- b.querySelector('.level').classList.toggle('new',level===start&&start>0)
- put(b.querySelector('.desc'),price?'+'+fmt(gain)+' decks / '+(i?'sec':'tap'):'Fully upgraded')
-  put(b.lastElementChild,price?icon('shuffle')+fmt(price):'MAX')
- b.classList.toggle('ready',price>0&&price<=s.balance&&!s.won)
- })
+ paintShop(tap,auto)
  refreshMenu()
 }
 function tick(away=false){
@@ -240,10 +284,13 @@ function buyMachine(i){
  const name=machine(i,s.lv[i])
  s.balance-=price;s.lv[i]=n
  const unlocked=machine(i,n)
+ if(name!==unlocked)s.shopOrder.push(unlocked)
  toast(name!==unlocked?'Unlocked '+unlocked+'!':name+' upgraded')
  fx(570);paint();save()
+ if(name!==unlocked&&!dialog.open){
+  $('shop').lastElementChild.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+ }
 }
-buttons.forEach((b,i)=>b.onclick=()=>buyMachine(i))
 $('bulk').onclick=()=>{max=!max;$('bulk').textContent=max?'Buy max':'Buy ×1';paint()}
 $('sound').onclick=()=>{s.muted=!s.muted;if(s.muted)stopRiffle();fx(380);paint();save()}
 function announce(previous){
@@ -272,7 +319,7 @@ function show(title,body){
 }
 $('closeDialog').onclick=()=>dialog.close()
 dialog.onclick=e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}}
-$('help').onclick=()=>show('How to play','<p>Find a deck that matches the first random shuffle in all 52 positions. Each deck has a 1 in 52! chance, about 1 in 8.07 × 10⁶⁷.</p><p>Tap Shuffle to earn one shuffle per deck. Buy a Deck Rack to shuffle multiple decks per tap. Auto Dealers, Shuffle Bots and Deck Factories each shuffle independent batches every second, even while away.</p><p>Max a model to unlock the next machine. Gold prices are affordable. Buy max stops at the end of the current model. Open Machines to browse all 22 purchases.</p><p>Visit Boosts for eight upgrades unlocked by Best Match milestones. After a perfect match, optional Prestige starts a new deck with a permanent +25% bonus per win.</p><p>Best Match remembers the closest deck. Green marks matching positions. Every new deck starts fresh.</p><p>Large numbers use scientific notation. For example, 2.00e15 means 2 × 10¹⁵. Progress saves in this browser.</p>')
+$('help').onclick=()=>show('How to play','<p>Find a deck that matches the first random shuffle in all 52 positions. Each deck has a 1 in 52! chance, about 1 in 8.07 × 10⁶⁷.</p><p>Tap Shuffle to earn one shuffle per deck. Buy a Deck Rack to shuffle multiple decks per tap. Auto Dealers, Shuffle Bots and Deck Factories each shuffle independent batches every second, even while away.</p><p>Max a machine to add the next one to the bottom of the shop. Maxed machines keep producing. Gold prices are affordable. Buy max stops at the end of the current model. Open Machines to browse all 22 purchases.</p><p>Visit Boosts for eight upgrades unlocked by Best Match milestones. After a perfect match, optional Prestige starts a new deck with a permanent +25% bonus per win.</p><p>Best Match remembers the closest deck. Green marks matching positions. Every new deck starts fresh.</p><p>Large numbers use scientific notation. For example, 2.00e15 means 2 × 10¹⁵. Progress saves in this browser.</p>')
 function compare(){
  function grid(deck){return '<div class="grid">'+deck.map((c,i)=>`<b class="${c===s.target[i]?'match':''}" style="color:${c<26?'#cc322c':'#201e1b'}">${'A23456789TJQK'[c%13].replace('T','10')}<br>${'♥♦♠♣'[Math.floor(c/13)]}</b>`).join('')+'</div>'}
  show('Best Match','<p>Original shuffle</p>'+grid(s.target)+(s.deck.length?'<p>Closest deck · '+s.best+' / 52</p>'+grid(s.deck)+'<p>Green cards match the original order. Each new deck gets a fresh attempt.</p>':'<p>Shuffle your first deck to compare.</p>'))
