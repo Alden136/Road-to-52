@@ -48,6 +48,7 @@ function marble(){
   ring[p]=Math.min(1023,Math.floor((r+radius)*195))
  }
  function draw(t){
+  if(t>=1)t=0
   for(let i=0;i<shifts.length;i++){
    const r=i/390
    shifts[i]=t*285+280*Math.sin(t*.42+r*3)+100*Math.sin(t*.65-r*5)
@@ -77,27 +78,116 @@ function marble(){
 }
 marble()
 const spade='M-2-18h4v3h3v3h3v3h3v3h3v3h3v4h2v8h-2v3h-3v2H6v-2H3v4h2v3h3v2H-8v-2h3v-3h2v-4h-3v2h-8v-2h-3V9h-2V1h2v-4h3v-3h3v-3h3v-3h3v-3h3Z'
-const heart='M-17-10h3v-3h10v3h3v3h2v-3h3v-3h10v3h3V1h-3v3h-3v3h-3v3H5v3H2v3h-4v-3h-3v-3h-3V7h-3V4h-3V1h-3Z'
-const diamond='M-2-17h4v4h3v4h3v4h3v3h3v4h-3v3H8v4H5v4H2v4h-4v-4h-3V9h-3V5h-3V2h-3v-4h3v-3h3v-4h3v-4h3Z'
-const outline='M-32-105h64v2h3v3h2V-6h-2v3h-3v2h-64v-2h-3v-3h-2v-94h2v-3h3Z'
-function card(angle,rank,suit){
- const corner=`<text y="-88" text-anchor="middle" font-size="21">${rank}</text><path transform="translate(0 -81) scale(.28)" d="${suit}"/>`
- const offset=angle>0?27:-27
- return `<g transform="translate(128 132) rotate(${angle}) translate(0 ${angle?3:0})"><g class="piece">
- <path d="${outline}" fill="#101b26" stroke="#111d29" stroke-width="3" transform="translate(0 4)"/>
- <path d="${outline}" fill="#c5bfb0" stroke="#182639" stroke-width="2"/>
- <path d="${outline}" fill="#fff8e5" transform="translate(0 -2)"/>
- ${rank?`<g fill="${angle?'#ee334e':'#1d2639'}">
- <g transform="translate(${offset} 0)">${corner}</g><g transform="rotate(180 0 -54) translate(${offset} 0)">${corner}</g>
- <path d="${suit}" transform="translate(0 -55) scale(${angle ? .81 : 1.22})"/>
- ${angle?'':'<path fill="#fff6cc" d="M-1-67h2v7h3v3h6v2H4v3H1v7h-2v-7h-3v-3h-6v-2h6v-3h3Z"/>'}</g>`:
- '<rect x="-33" y="-103" width="66" height="97" rx="2" fill="url(#weave)" stroke="#283670" stroke-width="2"/>'}
- </g></g>`
+// Project the long axis of each card into vertical strips so that its
+// inside edge can flex while the outside edge stays on the table.
+function createDeck(){
+ const canvas=document.createElement('canvas')
+ canvas.width=768;canvas.height=492
+ canvas.style.cssText='width:100%;height:100%;object-fit:contain;pointer-events:none'
+ document.querySelector('#art').replaceChildren(canvas)
+ const ctx=canvas.getContext('2d')
+ const back=document.createElement('canvas')
+ back.width=336;back.height=224
+ const b=back.getContext('2d')
+ b.scale(2,2)
+ function box(x,y,w,h,color){b.fillStyle=color;b.fillRect(x,y,w,h)}
+ box(0,0,168,112,'#fff7d8')
+ box(5,5,158,102,'#112650')
+ box(7,7,154,98,'#387cd7')
+ box(9,9,150,94,'#16377f')
+ for(let x=10;x<160;x+=10)for(let y=11;y<106;y+=10){
+  b.fillStyle='#2857b1'
+  b.fill(new Path2D(`M${x} ${y}l4 4 -4 4 -4 -4Z`))
+  box(x-1,y+3,2,2,'#74cfff')
+ }
+ for(const [x,y] of [[19,18],[149,18],[19,94],[149,94]]){
+  box(x-2,y-6,4,12,'#ffd05b');box(x-6,y-2,12,4,'#ffd05b')
+ }
+ b.translate(84,56)
+ for(const [w,h,color] of [[72,50,'#ffe28c'],[68,47,'#102554'],[62,43,'#568fff'],[59,41,'#132e70']]){
+  b.fillStyle=color
+  b.fill(new Path2D(`M0 -${h} L${w} 0 0 ${h} -${w} 0Z`))
+ }
+ b.scale(1.43,1.43)
+ b.fillStyle='#fff5da';b.fill(new Path2D(spade))
+ b.fillStyle='#183b7c';b.fill(new Path2D('M0-11L2-4 8-2 2 0 0 7 -2 0 -8-2 -2-4Z'))
+ const motion=matchMedia('(prefers-reduced-motion: reduce)')
+ const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x)
+ const pulse=(x,a,b,c,d)=>ease((x-a)/(b-a))*(1-ease((x-c)/(d-c)))
+ function draw(t){
+  if(t>=1)t=0
+  ctx.setTransform(3,0,0,3,384,246)
+  ctx.clearRect(-128,-82,256,164)
+  const split=pulse(t,0,.23,.7,.97)
+  const open=pulse(t,.02,.24,.25,.54)
+  const bridge=pulse(t,.63,.79,.79,.96)
+  const scale=1-.36*pulse(t,0,.22,.73,1)
+  const tilt=1-split
+  ctx.fillStyle='#08112680'
+  ctx.beginPath();ctx.ellipse(0,46,82+25*split,12,0,0,Math.PI*2);ctx.fill()
+  for(const [x,y,r] of [[-99,-41,7],[94,-58,5],[-108,22,3],[104,29,8],[-79,60,4],[73,52,3]]){
+   ctx.save();ctx.translate(x,y);ctx.scale(r/8,r/8)
+   ctx.fillStyle=r>4?'#ffda64':'#fffeed'
+   ctx.fill(new Path2D('M-1-8h2v5h2v2h4v2H3v2H1v5h-2V3h-2V1h-4v-2h4v-2h2Z'))
+   ctx.restore()
+  }
+  ctx.translate(0,15+split*4)
+  ctx.scale(scale,scale)
+  ctx.transform(1,-.16*tilt,.24*tilt,.77,0,0)
+  ctx.lineJoin='round'
+  // Split into two contiguous packets, then release alternating cards.
+  for(let layer=0;layer<52;layer++){
+   const interleave=t>=.23
+   const side=interleave?(layer%2?1:-1):(layer>=26?1:-1)
+   const i=interleave?Math.floor(layer/2):layer%26
+   const release=ease((t-.25-i*.014-(side>0?.007:0))/.085)
+   const amount=interleave?release:ease(t/.23)
+   const height=interleave?i+(layer-i)*amount:layer+(i-layer)*amount
+   const lift=side>0?14*pulse(t,0,.09,.09,.23):0
+   const flex=42*(interleave?1-release:open)
+   const x=side*(split*69+open*17)
+   const y=-height*.73-lift
+   const bend=u=>-flex*((1-side*u)/2)**3-bridge*29*(1-((84*u+x)/(84+Math.abs(x)))**2)
+   const strips=flex||bridge?16:1
+   const point=(u,v)=>[x+u*84,y+v+bend(u)]
+   ctx.beginPath()
+   ctx.moveTo(...point(-1,-54))
+   for(let k=1;k<=strips;k++)ctx.lineTo(...point(2*k/strips-1,-54))
+   ctx.lineTo(...point(1,54))
+   for(let k=strips-1;k>=0;k--)ctx.lineTo(...point(2*k/strips-1,54))
+   ctx.closePath()
+   ctx.lineWidth=layer===0?5:layer%5===0?1.3:.35
+   ctx.strokeStyle=layer%5===0?'#101b36':'#9999a8';ctx.stroke()
+   ctx.fillStyle=layer%5===0?'#a5a4bb':layer%2?'#fff4d9':'#ddd8cc'
+   ctx.fill()
+   if(i!==25&&!(interleave&&release>0&&release<1))continue
+   for(let k=0;k<strips;k++){
+    const u=2*k/strips-1,w=168/strips,h=bend(u)
+    ctx.save()
+    ctx.transform(1,(bend(u+2/strips)-h)/w,0,1,x+84*u,y-54+h)
+    ctx.drawImage(back,k*336/strips,0,336/strips,224,0,0,w+.25,108)
+    ctx.restore()
+   }
+  }
+ }
+ let active=false,queued=false
+ function shuffleDeck(manual=true){
+  if(motion.matches||document.hidden)return
+  if(active){if(manual)queued=true;return}
+  active=true
+  const start=performance.now()
+  function frame(now){
+   const t=motion.matches?1:Math.min(1,(now-start)/(manual?580:720))
+   draw(t)
+   if(t<1)requestAnimationFrame(frame)
+   else{
+    active=false
+    if(queued){queued=false;shuffleDeck()}
+   }
+  }
+  requestAnimationFrame(frame)
+ }
+ draw(0)
+ return shuffleDeck
 }
-const glint='<path d="M-1-8h2v5h2v2h4v2H3v2H1v5h-2V3h-2V1h-4v-2h4v-2h2Z"/>'
-document.querySelector('#art').innerHTML=`<svg viewBox="0 0 256 164" aria-hidden="true">
-<defs><pattern id="weave" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="#17409a"/><path d="M0 5 5 0l5 5-5 5Z" stroke="#60c1ff" fill="none"/><rect x="4" y="4" width="2" height="2" fill="#ffedb9"/></pattern></defs>
-<g shape-rendering="crispEdges">
-${card(-46)}${card(46)}${card(-24,'Q',diamond)}${card(24,'K',heart)}${card(0,'A',spade)}
-${[[31,47,1],[58,19,.52],[194,25,.93],[225,49,.55],[37,128,.68],[215,118,1],[199,141,.4],[17,111,.34]].map(([x,y,k],i)=>`<g fill="${i%2?'#fffceb':'#ffcf52'}" transform="translate(${x} ${y}) scale(${k})">${glint}</g>`).join('')}
-</g></svg>`
+const animateDeck=createDeck()
