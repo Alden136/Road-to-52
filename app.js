@@ -26,18 +26,33 @@ function owned(s){
 function modelOutput(line,j,level){
  return Math.max(0,output(line,Math.min(stages[j+1],level))-output(line,stages[j]))
 }
+// 10,000 units per deck represent every stack of fractional boosts exactly.
+const units=10000n
+function exactOutput(i,n){
+ return n?[3n,2n,44n,930n][i]*10n**BigInt(n-1):i?0n:1n
+}
 function production(state,lv=state.lv){
  const b=state.boosts
- const bonus=(1+state.stars*.25)*(b[7]?1.1:1)
- const auto=Math.round(lv.slice(1).reduce((sum,n,j)=>sum+lines[j].reduce((total,_,k)=>total+modelOutput(j+1,k,n),0)*(b[j+3]?1.2:1),0)*bonus)
- const tap=Math.round(output(0,lv[0])*(b[0]?1.25:1)*bonus+(b[6]?auto*.1:0))
+ const multiplier=units*(4n+BigInt(state.stars))*(b[7]?11n:10n)/40n
+ // Model contributions telescope to each line's cumulative output.
+ const auto=lv.slice(1).reduce((sum,n,j)=>
+  sum+exactOutput(j+1,n)*multiplier*(b[j+3]?6n:5n)/5n,0n)
+ const tap=exactOutput(0,lv[0])*multiplier*(b[0]?5n:4n)/4n+(b[6]?auto/10n:0n)
  return [tap,auto]
+}
+function credit(amount,source){
+ const scaled=amount+s[source]
+ const whole=scaled/units
+ s[source]=scaled%units
+ play(s,whole)
+ return whole
 }
 function upgradeCost(i,n){
  const base=cost(i,n)
- return n<5?base:Math.ceil(base*1.30)
+ return BigInt(n<5?base:Math.ceil(base*1.30))
 }
 function restore(state){
+ for(const field of ['balance','total','tapFraction','autoFraction'])state[field]=BigInt(state[field]??0)
  state.boosts??=Array(boosts.length).fill(false)
  state.stars??=0
  // Old saves record cumulative levels but no unlock order.
@@ -51,14 +66,87 @@ function restore(state){
  return state
 }
 const $=id=>document.getElementById(id)
-const key='dejadeck2',dialog=document.querySelector('dialog')
-let s=fresh(),max=false,audio,notice,carry=0
-try{s=JSON.parse(localStorage.getItem(key))||s}catch{}
-restore(s)
-function save(){
- try{localStorage.setItem(key,JSON.stringify(s))}catch{$('save').textContent='Saving unavailable'}
+const key='road52.v3',legacyKey='dejadeck2',dialog=document.querySelector('dialog')
+let s,max=false,audio,notice,carry=0
+let active=false,snapshot,release,pending=false,storageOK=true
+const paused=document.createElement('dialog')
+paused.innerHTML='<h2>Game paused</h2><p>Another tab is playing this save. Switch here to continue from its latest progress.</p><button class="action">Play here</button>'
+document.body.append(paused)
+paused.oncancel=e=>e.preventDefault()
+const transferKey=key+'.transfer'
+function readSave(){
+ try{return localStorage.getItem(key)}
+ catch{storageOK=false;return null}
 }
-const fmt=n=>n>=1e12?n.toExponential(2).replace('e+','e'):n<10000?n.toLocaleString('en-US'):new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:2}).format(n)
+function save(){
+ if(!active)return
+ // Guard the fallback path on browsers without Web Locks, too.
+ if(readSave()!==snapshot){pause();return}
+ s.clock=carry
+ const data=JSON.stringify(s,(_,value)=>typeof value==='bigint'?String(value):value)
+ try{
+  localStorage.setItem(key,data)
+  snapshot=data
+ }catch{$('save').textContent='Saving unavailable'}
+}
+function pause(){
+ active=false
+ if(release){release();release=null}
+ if(dialog.open)dialog.close()
+ if(!paused.open)paused.showModal()
+}
+function suspend(){
+ if(active){tick();save()}
+ active=false
+ if(release){release();release=null}
+}
+function resume(){
+ const data=readSave()
+ if(!s||data!==snapshot){
+  if(dialog.open)dialog.close()
+  const old=!data&&storageOK?localStorage.getItem(legacyKey):null
+  try{
+   s=restore(JSON.parse(data||old||'null')||fresh())
+  }catch{
+   // Keep any unreadable save intact for recovery.
+   pause()
+   paused.innerHTML='<h2>Save unavailable</h2><p>The saved game could not be read. Your original save has been left intact.</p>'
+   return
+  }
+  carry=s.clock||0
+  snapshot=data
+ }
+ active=true
+ if(paused.open)paused.close()
+ tick(true);paint();save()
+ if(s.won&&!dialog.open)win()
+}
+function claim(){
+ if(active||pending||document.hidden)return
+ if(!navigator.locks||!window.isSecureContext){resume();return}
+ pending=true
+ const wait=setTimeout(()=>{if(pending&&!document.hidden&&!paused.open)paused.showModal()},150)
+ navigator.locks.request(key,async()=>{
+  clearTimeout(wait);pending=false
+  if(document.hidden)return
+  const held=new Promise(resolve=>{release=resolve})
+  resume()
+  await held
+ }).catch(()=>{
+  clearTimeout(wait);pending=false
+  if(!active&&!document.hidden)resume()
+ })
+}
+paused.querySelector('button').onclick=()=>{
+ try{localStorage.setItem(transferKey,Date.now().toString())}catch{}
+ claim()
+}
+window.addEventListener('storage',e=>{
+ if(active&&e.key===transferKey){suspend();pause()}
+ if(active&&e.key===key&&readSave()!==snapshot)pause()
+})
+const fmt=value=>{const n=Number(value);return n>=1e12?n.toExponential(2).replace('e+','e'):n<10000?n.toLocaleString('en-US'):new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:2}).format(n)}
+const rateText=value=>fmt(Number(value)/Number(units))
 function toast(msg){$('toast').textContent=msg;clearTimeout(notice);notice=setTimeout(()=>$('toast').textContent='',2400)}
 // Different card groupings give successive taps distinct rhythms.
 const riffles=[
@@ -194,7 +282,7 @@ function paintShop(tap,auto){
   const lv=s.lv.slice()
   lv[line]=n
   const gain=production(s,lv)[line?1:0]-(line?auto:tap)
-  put(b.querySelector('.desc'),'+'+fmt(gain)+' decks'+unit)
+  put(b.querySelector('.desc'),'+'+rateText(gain)+' decks'+unit)
   put(b.lastElementChild,icon('shuffle')+fmt(price))
   b.classList.toggle('ready',price<=s.balance&&!s.won)
  }
@@ -217,7 +305,11 @@ function refreshMenu(){
   put($('funds'),fmt(s.balance)+' shuffles available')
   boosts.forEach(([,goal,price],i)=>{
    const btn=$('perk'+i)
-   btn.disabled=s.best<goal||s.boosts[i]||s.won
+   const short=s.best>=goal&&!s.boosts[i]&&s.balance<price
+   btn.disabled=s.best<goal||s.boosts[i]||s.won||short
+   const hint=$('need'+i)
+   hint.hidden=!short
+   if(short)put(hint,'Need '+fmt(BigInt(price)-s.balance)+' more')
    btn.classList.toggle('available',!btn.disabled&&price<=s.balance)
    put(btn,s.boosts[i]?'<span class="owned">Owned</span>':s.best<goal?'Match '+goal:fmt(price))
   })
@@ -226,12 +318,12 @@ function refreshMenu(){
 }
 function openBoosts(){
  show('Boosts',`<p class="hint">Reach each Best Match milestone, then spend shuffles for a boost that lasts this run. Gold means affordable.</p><div id="funds" class="sectionTitle"></div>
- <div id="boostList">${boosts.map(([name,goal,price,desc],i)=>`<div class="entry"><div>${name}<small>${desc}</small></div><button id="perk${i}" aria-label="Buy ${name}"></button></div>`).join('')}</div>`)
+ <div id="boostList">${boosts.map(([name,goal,price,desc],i)=>`<div class="entry"><div>${name}<small>${desc}</small><small class="shortfall" id="need${i}" hidden></small></div><button id="perk${i}" aria-label="Buy ${name}"></button></div>`).join('')}</div>`)
  boosts.forEach(([name,goal,price],i)=>{
   $('perk'+i).onclick=()=>{
    tick()
    if(s.won||s.boosts[i]||s.best<goal||s.balance<price)return
-   s.balance-=price;s.boosts[i]=true;fx(650);paint();save()
+   s.balance-=BigInt(price);s.boosts[i]=true;fx(650);paint();save()
   }
  })
  refreshMenu()
@@ -263,7 +355,7 @@ $('machines').onclick=()=>{
 $('perks').onclick=openBoosts
 
 function quote(i){
- let n=s.lv[i],price=0,limit=cap(i,n)
+ let n=s.lv[i],price=0n,limit=cap(i,n)
  if(n<limit){
  price=upgradeCost(i,n++)
  while(max&&n<limit&&price+upgradeCost(i,n)<=s.balance)price+=upgradeCost(i,n++)
@@ -348,8 +440,8 @@ function paint(){
  const [tap,auto]=production(s)
  put($('sound'),icon(s.muted?'mute':'sound'))
  put($('balance'),fmt(s.balance))
- put($('tapRate'),icon('tap')+fmt(tap)+(tap===1?' deck / tap':' decks / tap'))
- put($('autoRate'),icon('auto')+fmt(auto)+' decks / sec')
+ put($('tapRate'),icon('tap')+rateText(tap)+(tap===units?' deck / tap':' decks / tap'))
+ put($('autoRate'),icon('auto')+rateText(auto)+' decks / sec')
  const best=s.best
  put($('score'),best+' / 52')
  if($('slots').last!==s.deck){
@@ -359,7 +451,7 @@ function paint(){
  put($('next'),icon('shuffle')+'Total decks shuffled')
  put($('remaining'),fmt(s.total))
  $('fill').style.width=100*best/52+'%'
- updateAwards(auto)
+ updateAwards(Number(auto)/Number(units))
  paintShop(tap,auto)
  refreshMenu()
 }
@@ -367,17 +459,17 @@ function tick(away=false){
  let now=Date.now(),dt=Math.max(0,(now-s.last)/1000)
  s.last=now
  if(s.won||!s.total)return
- const auto=production(s)[1],before=s.total,k=s.best
+ const auto=production(s)[1],k=s.best
  carry+=dt
  const rounds=Math.floor(carry)
  carry-=rounds
- const batch=Math.round(rounds*auto*(away&&s.boosts[2]?1.25:1))
- play(s,batch)
+ const amount=BigInt(rounds)*auto
+ const batch=credit(away&&s.boosts[2]?amount*5n/4n:amount,'autoFraction')
  s.elapsed+=dt
  if(s.won)win()
  else if(dt>30&&auto)toast('Welcome back! +'+fmt(batch)+' decks')
  else if(s.best>k)announce(k)
-  if(s.total!==before)paint()
+ if(batch)paint()
 }
 function buyMachine(i){
  tick()
@@ -405,8 +497,8 @@ function shuffle(){
  tick()
  if(s.won)return win()
  const triple=s.boosts[1]&&(s.taps+1)%10===0
- let gain=production(s)[0]*(triple?3:1),k=s.best
- play(s,gain);s.taps++;paint();save();shuffleSound()
+ const k=s.best,gain=credit(production(s)[0]*(triple?3n:1n),'tapFraction')
+ s.taps++;paint();save();shuffleSound()
  if(s.won)return win()
  if(s.best>k)announce(k)
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
@@ -427,7 +519,7 @@ function show(title,body,prepare){
 }
 $('closeDialog').onclick=()=>dialog.close()
 dialog.onclick=e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}}
-$('help').onclick=()=>show('How to play','<p>Find a deck that matches the first random shuffle in all 52 positions. Each deck has a 1 in 52! chance, about 1 in 8.07 × 10⁶⁷.</p><p>Tap Shuffle to earn one shuffle per deck. Buy a Deck Rack to shuffle multiple decks per tap. Auto Dealers, Shuffle Bots and Deck Factories each shuffle independent batches every second, even while away.</p><p>Max a machine to add the next one to the bottom of the shop. Maxed machines keep producing. Gold prices are affordable. Buy max stops at the end of the current model. Open Machines to browse all 22 purchases.</p><p>Visit Boosts for eight upgrades unlocked by Best Match milestones. After a perfect match, optional Prestige starts a new deck with a permanent +25% bonus per win.</p><p>Best Match remembers the closest deck. Green marks matching positions. Every new deck starts fresh.</p><p>Large numbers use scientific notation. For example, 2.00e15 means 2 × 10¹⁵. Progress saves in this browser.</p>')
+$('help').onclick=()=>show('How to play','<p>Find a deck that matches the first random shuffle in all 52 positions. Each deck has a 1 in 52! chance, about 1 in 8.07 × 10⁶⁷.</p><p>Tap Shuffle to earn one shuffle per deck. Buy a Deck Rack to shuffle multiple decks per tap. Auto Dealers, Shuffle Bots and Deck Factories each shuffle independent batches every second, even while away.</p><p>Max a machine to add the next one to the bottom of the shop. Maxed machines keep producing. Gold prices are affordable. Buy max stops at the end of the current model. Open Machines to browse all 22 purchases.</p><p>Visit Boosts for eight upgrades unlocked by Best Match milestones. After a perfect match, optional Prestige starts a new deck with a permanent +25% bonus per win.</p><p>Best Match remembers the closest deck. Green marks matching positions. Every new deck starts fresh.</p><p>Large numbers use scientific notation. For example, 2.00e15 means 2 × 10¹⁵. Fractional bonuses carry over until you earn a full deck. Progress saves in this browser.</p>')
 function compare(){
  function grid(deck){return '<div class="grid">'+deck.map((c,i)=>`<b class="${c===s.target[i]?'match':''}" style="color:${c<26?'#cc322c':'#201e1b'}">${'A23456789TJQK'[c%13].replace('T','10')}<br>${'♥♦♠♣'[Math.floor(c/13)]}</b>`).join('')+'</div>'}
  show('Best Match','<p>Original shuffle</p>'+grid(s.target)+(s.deck.length?'<p>Closest deck · '+s.best+' / 52</p>'+grid(s.deck)+'<p>Green cards match the original order. Each new deck gets a fresh attempt.</p>':'<p>Shuffle your first deck to compare.</p>'))
@@ -457,9 +549,12 @@ function win(){
  }
  $('see').onclick=compare;$('again').onclick=reset
 }
-tick(true);paint();save()
-if(s.won&&!dialog.open)win()
-setInterval(()=>{if(!document.hidden)tick()},250)
-setInterval(()=>{if(!document.hidden)save()},3000)
-document.onvisibilitychange=()=>{tick(!document.hidden);save()}
-window.onpagehide=()=>{if(!document.hidden){tick();save()}}
+claim()
+setInterval(()=>{if(active&&!document.hidden)tick()},250)
+setInterval(()=>{if(active&&!document.hidden)save()},3000)
+document.onvisibilitychange=()=>document.hidden?suspend():claim()
+window.onpagehide=suspend
+window.onpageshow=claim
+document.addEventListener('click',e=>{
+ if(!active&&!paused.contains(e.target))e.stopImmediatePropagation()
+},true)
