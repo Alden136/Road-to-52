@@ -7,6 +7,54 @@ function save(){
 }
 const fmt=n=>n>=1e12?n.toExponential(2).replace('e+','e'):n<10000?n.toLocaleString('en-US'):new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:2}).format(n)
 function toast(msg){$('toast').textContent=msg;clearTimeout(notice);notice=setTimeout(()=>$('toast').textContent='',2400)}
+// A short paper slide, a cascade of card edges, then the stacks landing.
+function makeRiffle(){
+ const rate=audio.sampleRate
+ const buffer=audio.createBuffer(1,Math.ceil(rate*.32),rate)
+ const samples=buffer.getChannelData(0)
+ function flick(start,volume,hz,decay){
+  const offset=Math.floor(start*rate)
+  let soft=0
+  for(let i=0;i<decay*5*rate&&offset+i<samples.length;i++){
+   const t=i/rate,noise=Math.random()*2-1
+   soft+=.38*(noise-soft)
+   const snap=Math.sin(2*Math.PI*hz*t)*Math.exp(-2*t/decay)
+   const envelope=Math.min(1,t*1800)*Math.exp(-t/decay)
+   samples[offset+i]+=volume*envelope*(soft+.14*noise+.32*snap)
+  }
+ }
+ flick(0,.16,310,.035)
+ for(let i=0;i<20;i++){
+  const p=i/20
+  flick(.018+.21*p+.006*Math.random(),.24+.14*Math.random(),
+        530+650*p+230*Math.random(),.006+.006*Math.random())
+ }
+ flick(.239,.33,240,.015)
+ flick(.252,.21,165,.012)
+ return buffer
+}
+let riffleBuffer,activeRiffle
+function stopRiffle(){
+ if(!activeRiffle)return
+ const {source,gain}=activeRiffle
+ gain.gain.setTargetAtTime(0,audio.currentTime,.006)
+ source.stop(audio.currentTime+.03)
+ activeRiffle=null
+}
+function shuffleSound(){
+ if(s.muted||!window.AudioContext)return
+ audio??=new AudioContext()
+ if(audio.state==='suspended')audio.resume()
+ riffleBuffer??=makeRiffle()
+ stopRiffle()
+ const source=audio.createBufferSource(),gain=audio.createGain()
+ source.buffer=riffleBuffer
+ source.playbackRate.value=.94+.12*Math.random()
+ source.connect(gain).connect(audio.destination)
+ activeRiffle={source,gain}
+ source.onended=()=>{if(activeRiffle?.source===source)activeRiffle=null}
+ source.start()
+}
 function fx(freq){
  if(s.muted||!window.AudioContext)return
  audio??=new AudioContext()
@@ -86,12 +134,12 @@ buttons.forEach((b,i)=>b.onclick=()=>{
  s.balance-=price;s.lv[i]=n;toast(names[i]+' · '+fmt(output(i,n))+' decks / '+(i?'sec':'tap'));fx(570);paint();save()
 })
 $('bulk').onclick=()=>{max=!max;$('bulk').textContent=max?'Buy max':'Buy ×1';paint()}
-$('sound').onclick=()=>{s.muted=!s.muted;fx(380);paint();save()}
+$('sound').onclick=()=>{s.muted=!s.muted;if(s.muted)stopRiffle();fx(380);paint();save()}
 function shuffle(){
  tick()
  if(s.won)return win()
  let gain=rates(s.lv)[0],k=s.best
- play(s,gain);s.taps++;paint();save();fx(s.best>k?440:190)
+ play(s,gain);s.taps++;paint();save();shuffleSound()
  if(s.won)return win()
  if(s.best>k)toast('New best! '+s.best+' of 52')
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
