@@ -228,9 +228,7 @@ function tick(away=false){
  s.elapsed+=dt
  if(auto&&rounds&&!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
   $('autoRate').animate([{color:'#ffdd50'},{color:'#fffbef'}],500)
-  document.querySelectorAll('.piece').forEach((el,i)=>{
-   if(i<4)el.animate([{translate:'0'},{translate:(i%2?7:-7)+'px -3px'},{translate:'0'}],320)
-  })
+  animateDeck(false)
  }
  if(s.won)win()
  else if(dt>30&&auto)toast('Welcome back! +'+fmt(batch)+' decks')
@@ -265,10 +263,7 @@ function shuffle(){
  if(s.won)return win()
  if(s.best>k)announce(k)
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
- document.querySelectorAll('.piece').forEach((el,i)=>{
- const sign=i%2?1:-1
- el.animate([{transform:'none'},{transform:'translate('+sign*(i===4?17:34)+'px,-14px) rotate('+sign*6+'deg)'},{transform:'none'}],{duration:270})
- })
+ animateDeck()
  let pop=document.createElement('span'),r=$('art').getBoundingClientRect()
  pop.className='pop';pop.textContent=(triple?'3× ':'')+'+'+fmt(gain)
  pop.style.left=r.left+r.width*(.27+Math.random()*.46)+'px';pop.style.top=r.top+r.height*.42+'px'
