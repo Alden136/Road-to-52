@@ -1,0 +1,20 @@
+#shopNav{display:grid;grid-template-columns:1.15fr 1fr;gap:9px;margin:0 0 13px}
+#shopNav button{padding:8px 2px;border-radius:5px;background:#1b2c36;box-shadow:0 3px #112027;font-size:22px}
+#shopNav span{color:#8bd9ff}
+#shopNav .available,.entry .available{background:#ffbe41;color:#202631}
+#shopNav .available span{color:inherit}
+#shop .new{color:#62f0bc}
+#shop .level{white-space:nowrap}
+#shop .name{line-height:.9}
+#shop .tile{flex:none}
+#shop .price{flex:none}
+#shop .meta{flex-wrap:wrap;row-gap:3px}
+dialog:has(.entry)>.line{position:sticky;top:-20px;padding:10px 0;background:var(--panel);z-index:1}
+.entry{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#1e3039;padding:11px;border-radius:6px;margin:8px 0;font-size:23px}
+.entry small,.hint{display:block;color:#bed4dc;font-size:19px;line-height:1.1;margin-top:3px}
+.entry button{font-size:20px;min-width:84px;padding:7px;flex:none;margin-bottom:4px}
+.entry button:disabled{background:none;box-shadow:none;color:#8da7b2}
+.entry .owned{color:#69e7b1;white-space:nowrap;font-size:20px}
+.sectionTitle{color:var(--gold);margin:18px 0 4px}
+#prestige{--btn:#35856f}
+@media(max-width:410px){#shopNav button{font-size:19px}#shop .level{font-size:14px}#shop .name{font-size:20px}.entry{font-size:21px}.entry small{font-size:17px}}
