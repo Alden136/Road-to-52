@@ -18,7 +18,7 @@ let lastPattern=-1,activeRiffle
 function makeRiffle(){
  const pattern=Math.floor(Math.random()*(riffles.length-(lastPattern<0?0:1)))
  lastPattern=lastPattern>=0&&pattern>=lastPattern?pattern+1:pattern
- const times=riffles[lastPattern],rate=audio.sampleRate
+ const times=riffles[lastPattern].map(ms=>ms*2.25),rate=audio.sampleRate
  const buffer=audio.createBuffer(1,Math.ceil(rate*(times.at(-1)+70)/1000),rate)
  const samples=buffer.getChannelData(0)
  const softness=.22+Math.random()*.15
@@ -32,7 +32,7 @@ function makeRiffle(){
   }
  }
  brush(0,.085,.022)
- for(const ms of times)brush(ms+Math.random()*3,.105+.06*Math.random(),.005+.005*Math.random())
+ for(const ms of times)brush(ms+Math.random()*3,.105+.06*Math.random(),.008+.006*Math.random())
  brush(times.at(-1)+10,.09,.012)
  return buffer
 }
