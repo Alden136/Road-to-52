@@ -122,14 +122,44 @@ const models=new Map([['Deck Rack',{line:0,j:0,start:0,end:70}]])
 lines.forEach((list,i)=>list.forEach((name,j)=>{
  models.set(name,{line:i+1,j,start:stages[j],end:stages[j+1]})
 }))
+// Each sprite uses a 20-unit grid. Layers are ivory, gold, coral and ink.
+const sprites={
+ 'Deck Rack':['M3 4h8v12H3z M8 2h9v13H8z','M2 12h16v6H2z','M12 5l2 2-2 2-2-2z','M5 14h10v2H5z'],
+ 'Auto Dealer':['M2 7h16v9H2z M5 2h10v7H5z','M6 12h8v6H6z','M9 4h2v3H9z','M4 10h12v2H4z'],
+ 'Pit Boss':['M4 14h12v3H4z','M2 5l5 4 3-6 3 6 5-4-2 9H4z','M9 10h2v3H9z'],
+ 'Casino Crew':['M2 10h16v6H2z M3 5h4v4H3z M13 5h4v4h-4z','M6 11h8v7H6z M7 3h6v7H7z',null,'M9 12h2v3H9z'],
+ 'Dealer Guild':['M3 3h14v9l-7 6-7-6z','M10 5l2 3 3 1-3 2v3l-2-2-2 2v-3L5 9l3-1z'],
+ 'Clone Army':['M2 5h12v9H2z M6 8V5h2V3h8v2h2v11h-3v2H9v-2H6z','M10 12h4v3h-4z',null,'M7 7h10v3H7z M11 10h2v3h-2z'],
+ 'Hive Mind':['M3 6l3-5h6l3 5-3 5H6z','M1 13l3-5h6l3 5-3 5H4z M10 13l3-5h4l2 5-2 5h-4z',null,'M5 12h3v2H5z'],
+ 'Time Legion':['M4 3h12v4l-4 3 4 3v4H4v-4l4-3-4-3z','M3 1h14v3H3z M3 16h14v3H3z','M7 6h6l-3 3z M6 15l4-3 4 3z'],
+ 'Shuffle Bot':['M2 6h16v9h-2v2H4v-2H2z','M8 1h4v4H8z','M6 13h8v2H6z','M5 8h3v3H5z M12 8h3v3h-3z M9 4h2v3H9z'],
+ 'Servo Arm':['M2 15h10v3H2z M12 4h6v6h-2V7h-2v3h-2z','M5 15l3-5-5-4 3-4h7v4H8l5 4-4 5z','M4 3h4v4H4z'],
+ 'Card Cyclone':['M1 3h18l-4 5H5z M5 10h10l-3 3H8z M8 15h5l-4 4z','M6 4h8v2H6z'],
+ 'Nano Swarm':['M2 2h6v6H2z M12 12h6v6h-6z','M12 2h5v5h-5z M3 13h4v4H3z','M8 8h4v4H8z', 'M1 10h2v2H1z M17 8h2v2h-2z'],
+ 'Laser Loom':['M2 2h5v16H2z M14 2h4v16h-4z','M3 4h3v3H3z M3 13h3v3H3z','M7 5l7 8v3L7 8z M7 13l7-8v3l-7 8z'],
+ 'Quantum Core':['M2 7l5-5h6l5 5v6l-5 5H7l-5-5z','M10 5l5 5-5 5-5-5z','M9 8h2v4H9z','M1 2h3v3H1z M16 15h3v3h-3z'],
+ 'Void Engine':['M2 6l5-4h6l5 4v8l-5 4H7l-5-4z','M1 13l18-9v3L1 16z',null,'M5 8l3-3h4l3 3v4l-3 3H8l-3-3z'],
+ 'Deck Factory':['M2 3h4v7l6-4v4l6-4v12H2z','M5 12h3v3H5z M12 12h3v3h-3z','M2 2h4v3H2z'],
+ 'Shuffle Mill':['M7 10h6l2 8H5z','M9 9L3 6l3-4 4 6 4-6 4 3-6 5 5 3-3 4-4-5-5 5-3-4z','M8 8h4v4H8z'],
+ 'Card City':['M1 8h6v10H1z M13 6h6v12h-6z','M6 3h8v15H6z',null,'M9 1h2v3H9z M9 5h2v3H9z M9 10h2v3H9z M3 10h2v3H3z M15 9h2v3h-2z'],
+ 'Orbital Yard':['M2 6h16v8H2z M7 4h6v12H7z','M1 5h5v10H1z M14 5h5v10h-5z','M9 7h2v6H9z','M9 1h2v3H9z M9 16h2v3H9z'],
+ 'Dyson Forge':['M1 8h18l-4 5h-3v2h3v3H5v-3h3v-2H5z','M6 8V5l3-4 1 4 3-3 2 6z','M9 8l2-3 1 3z'],
+ 'Galaxy Press':['M3 2h14v4H3z M2 15h16v3H2z','M8 6h4v2h3v3H5V8h3z','M6 12h8v2H6z','M1 9h2v3H1z M17 9h2v3h-2z'],
+ 'Multiverse':['M2 6l8-5 8 5-8 5z','M2 6l8 5v8l-8-5z','M18 6l-8 5v8l8-5z','M9 5h3v2H9z M5 11h2v3H5z M14 11h2v3h-2z']
+}
+function machineTile(name){
+ const inks=['#fff8df','#ffcc46','#fc485c','#152332']
+ const shapes=sprites[name].map((path,i)=>path?
+  `<path d="${path}" fill="${inks[i]}" stroke-width="${[1.65,1.35,.6,0][i]}"/>`:'').join('')
+ return `<span class="tile" data-family="${models.get(name).line}" aria-hidden="true"><svg viewBox="0 0 20 20" stroke="#152332" stroke-linejoin="round" shape-rendering="crispEdges">${shapes}</svg></span>`
+}
 function addRow(name){
- const {line,j}=models.get(name)
+ const {line}=models.get(name)
  const button=document.createElement('button')
  button.className='buy'
  button.dataset.line=line
  button.dataset.model=name
- button.innerHTML=`<span class="tile">${icon(['tap','auto','power','factory'][line])}</span><span><span class="meta"><span class="name">${name}</span><span class="level"></span></span><span class="desc"></span></span><span class="price"></span>`
- if(j)button.querySelector('.tile').insertAdjacentHTML('beforeend','<small>'+(j+1)+'</small>')
+ button.innerHTML=`${machineTile(name)}<span><span class="meta"><span class="name">${name}</span><span class="level"></span></span><span class="desc"></span></span><span class="price"></span>`
  button.onclick=()=>{if(machine(line,s.lv[line])===name)buyMachine(line)}
  $('shop').append(button)
 }
@@ -214,7 +244,7 @@ function renderCatalog(){
    '<button data-line="'+line+'" class="'+(quote(line)[0]<=s.balance?'available':'')+'">'+fmt(quote(line)[0])+'</button>'
   const income=line?modelOutput(line,j,Math.max(start+1,n)):output(0,Math.max(1,n))
   const details=n<start?'Max out '+lines[line-1][j-1]:n>=end?'All '+levels+' levels owned':'Level '+(n-start)+' / '+levels
-  return '<div class="entry"><div>'+name+'<small>'+details+'<br>'+(n<=start?'Starts at ':'Base ')+fmt(income)+(line?' / sec':' / tap')+'</small></div>'+status+'</div>'
+  return '<div class="entry">'+machineTile(name)+'<div>'+name+'<small>'+details+'<br>'+(n<=start?'Starts at ':'Base ')+fmt(income)+(line?' / sec':' / tap')+'</small></div>'+status+'</div>'
  }
  let html='<p class="hint">Buy a machine or level it up here. Maxing a model unlocks the next one in its line. Your previous machines keep working.</p><div class="sectionTitle">Manual</div>'+row('Deck Rack',0,0)
  lines.forEach((line,i)=>{
