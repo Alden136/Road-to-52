@@ -226,10 +226,6 @@ function tick(away=false){
  const batch=Math.round(rounds*auto*(away&&s.boosts[2]?1.25:1))
  play(s,batch)
  s.elapsed+=dt
- if(auto&&rounds&&!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-  $('autoRate').animate([{color:'#ffdd50'},{color:'#fffbef'}],500)
-  animateDeck(false)
- }
  if(s.won)win()
  else if(dt>30&&auto)toast('Welcome back! +'+fmt(batch)+' decks')
  else if(s.best>k)announce(k)
