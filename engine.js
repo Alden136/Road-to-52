@@ -40,7 +40,7 @@ function play(s,count){
  if(s.won||!count)return
  s.total+=count;s.balance+=count
  // Invert the maximum's CDF without enumerating enormous parallel batches.
- const threshold=-Math.expm1(Math.log1p(-Math.random())/count)
+ const threshold=-Math.expm1(Math.log1p(-Math.random())/Number(count))
  let k=52
  while(k>0&&tail[k]<=threshold)k--
  if(k>s.best||!s.deck.length){
