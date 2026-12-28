@@ -18,3 +18,16 @@ dialog:has(.entry)>.line{position:sticky;top:-20px;padding:10px 0;background:var
 .sectionTitle{color:var(--gold);margin:18px 0 4px}
 #prestige{--btn:#35856f}
 @media(max-width:410px){#shopNav button{font-size:19px}#shop .level{font-size:14px}#shop .name{font-size:20px}.entry{font-size:21px}.entry small{font-size:17px}}
+#shop .tile{position:relative}
+#shop [data-line="1"] .tile{background:#36aaf5}
+#shop [data-line="2"] .tile{background:#ae84ee}
+#shop [data-line="3"] .tile{background:#55bc92}
+#shop .tile small{position:absolute;bottom:-3px;right:-3px;background:#152630;color:white;border-radius:4px;padding:0 4px;font-size:17px}
+#shop button:disabled{cursor:default;filter:none;background:#263842;translate:none}
+#shop button:disabled .price{color:#78ddba;background:#1a3032;box-shadow:none;margin:0 0 0 auto}
+#shop button:disabled .tile{opacity:.7}
+#shop .buy{scroll-margin:14px}
+@media(min-width:781px) and (min-height:640px){
+ #felt{position:sticky;top:max(12px,calc(50svh - 300px));align-self:start}
+ #shop{max-height:max(380px,59svh);overflow-y:auto;scrollbar-color:#718b96 #253640;scrollbar-width:thin}
+}
